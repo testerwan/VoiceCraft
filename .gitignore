@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment & secrets
+.env
+*.env
+.env.*
+secrets.yaml
+credentials.json
+*.key
+*.pem
+
+# Model checkpoints (large files)
+checkpoints/
+*.pth
+*.pt
+*.onnx
+*.bin
+*.ckpt
+
+# Output files
+output/
+*.wav
+*.mp3
+*.flac
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Gradio
+.gradio/
