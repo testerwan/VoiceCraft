@@ -32,15 +32,13 @@ pip install -r requirements.txt
 ### 2. 下载模型
 
 ```bash
-# DiffSinger 模型
-mkdir -p checkpoints/diffsinger
-# 下载模型到 checkpoints/diffsinger/model.pth
+# 下载所有模型
+python scripts/download_models.py --all
 
-# (可选) RVC 音色模型
-# 将训练好的 RVC 模型放到 checkpoints/rvc/
-
-# (可选) RMVPE 音高提取模型
-# 下载 rmvpe.pt 到 checkpoints/
+# 或按需下载
+python scripts/download_models.py --rmvpe        # 音高提取模型
+python scripts/download_models.py --diffsinger   # 歌声合成模型
+python scripts/download_models.py --rvc          # RVC 基础模型
 ```
 
 ### 3. 启动 Web UI
@@ -68,26 +66,48 @@ print(f"输出文件: {result.output_path}")
 ## 项目结构
 
 ```
-ai-music/
+VoiceCraft/
+├── main.py                    # CLI + WebUI 双模式入口
 ├── pipeline/                  # 核心 Pipeline
 │   ├── __init__.py
-│   ├── vocal_separator.py     # 人声分离
-│   ├── melody_extractor.py    # 旋律提取
-│   ├── lyrics_aligner.py      # 歌词对齐
-│   ├── singer.py              # 歌声合成
-│   ├── voice_converter.py     # 音色转换
+│   ├── vocal_separator.py     # 人声分离（Demucs）
+│   ├── melody_extractor.py    # 旋律提取（RMVPE/CREPE）
+│   ├── lyrics_aligner.py      # 歌词对齐（WhisperX）
+│   ├── singer.py              # 歌声合成（DiffSinger + fallback）
+│   ├── voice_converter.py     # 音色转换（RVC）
+│   ├── rvc_inference.py       # RVC 推理引擎
+│   ├── rvc_arch.py            # RVC 模型架构
 │   ├── mixer.py               # 混音输出
 │   └── lyrics_replacer.py     # 端到端 Pipeline
 ├── webui/                     # Web 界面
 │   ├── app.py                 # Gradio 主应用
 │   └── tabs/
 │       └── lyrics_replace.py  # 换歌词 Tab
+├── scripts/
+│   └── download_models.py     # 模型下载脚本
+├── tests/
+│   └── test_pipeline.py       # 集成测试
 ├── configs/
 │   └── default.yaml           # 默认配置
 ├── checkpoints/               # 模型文件（需下载）
 ├── output/                    # 输出目录
 ├── requirements.txt
 └── README.md
+```
+
+## 测试
+
+```bash
+# 运行所有单元测试
+python tests/test_pipeline.py
+
+# 测试单个模块
+python tests/test_pipeline.py --module mixer
+python tests/test_pipeline.py --module melody
+python tests/test_pipeline.py --module singer
+
+# 端到端测试
+python tests/test_pipeline.py --e2e --input song.mp3 --lyrics "新歌词"
 ```
 
 ## 配置说明

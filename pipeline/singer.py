@@ -127,47 +127,151 @@ class Singer:
 
     def _synthesize_fallback(self, words: list[WordTiming]) -> SingingResult:
         """
-        Fallback synthesis using basic sine wave with pitch.
-        For demo/testing when DiffSinger is not available.
+        Fallback synthesis with harmonics, formants, and vibrato.
+        Produces a more natural singing-like sound for demo/testing.
         """
         sample_rate = 44100
-        total_samples = 0
         audio_segments = []
 
         for word in words:
             duration = word.end - word.start
-            n_samples = int(duration * sample_rate)
+            n_samples = max(1, int(duration * sample_rate))
 
-            # Generate sine wave at the target pitch
             if word.pitch > 0:
-                freq = 440.0 * (2.0 ** ((word.pitch - 69) / 12.0))
-                t = np.linspace(0, duration, n_samples, False)
-                # Simple sine with envelope
-                envelope = np.ones(n_samples)
-                # Attack
-                attack = min(int(0.05 * sample_rate), n_samples // 4)
-                envelope[:attack] = np.linspace(0, 1, attack)
-                # Release
-                release = min(int(0.05 * sample_rate), n_samples // 4)
-                envelope[-release:] = np.linspace(1, 0, release)
-
-                signal = 0.3 * np.sin(2 * np.pi * freq * t) * envelope
+                signal = self._generate_tone(word.pitch, duration, n_samples, sample_rate)
             else:
                 signal = np.zeros(n_samples)
 
             audio_segments.append(signal)
-            total_samples += n_samples
 
         if audio_segments:
             audio = np.concatenate(audio_segments)
         else:
             audio = np.zeros(sample_rate)
 
+        # Apply global smoothing to reduce clicks between segments
+        audio = self._smooth_transitions(audio, sample_rate)
+
         return SingingResult(
             audio=audio,
             sample_rate=sample_rate,
             duration=len(audio) / sample_rate,
         )
+
+    def _generate_tone(
+        self, midi_note: float, duration: float, n_samples: int, sr: int
+    ) -> np.ndarray:
+        """Generate a singing-like tone with harmonics, formants, and vibrato."""
+        freq = 440.0 * (2.0 ** ((midi_note - 69) / 12.0))
+        t = np.linspace(0, duration, n_samples, False)
+
+        # Vibrato (slight pitch modulation)
+        vibrato_rate = 5.0  # Hz
+        vibrato_depth = 0.003  # slight detune
+        vibrato = vibrato_depth * np.sin(2 * np.pi * vibrato_rate * t)
+
+        # Fundamental + harmonics (additive synthesis)
+        signal = np.zeros(n_samples)
+        harmonics = [
+            (1.0, 1.0),    # fundamental
+            (2.0, 0.6),    # 2nd harmonic
+            (3.0, 0.35),   # 3rd
+            (4.0, 0.2),    # 4th
+            (5.0, 0.12),   # 5th
+            (6.0, 0.08),   # 6th
+            (7.0, 0.05),   # 7th
+        ]
+        for harmonic_num, amplitude in harmonics:
+            h_freq = freq * harmonic_num * (1.0 + vibrato * harmonic_num)
+            signal += amplitude * np.sin(2 * np.pi * h_freq * t)
+
+        # Formant filtering (vowel-like resonance)
+        # Approximate formants for a neutral "ah" vowel
+        formants = [
+            (800, 80),    # F1: 800 Hz, bandwidth 80 Hz
+            (1200, 100),  # F2: 1200 Hz, bandwidth 100 Hz
+            (2500, 120),  # F3: 2500 Hz, bandwidth 120 Hz
+        ]
+        signal = self._apply_formants(signal, formants, sr)
+
+        # ADSR envelope
+        envelope = self._adsr_envelope(
+            n_samples, sr,
+            attack=0.06, decay=0.08, sustain_level=0.75, release=0.08,
+        )
+        signal *= envelope
+
+        # Normalize per-word
+        max_val = np.abs(signal).max()
+        if max_val > 0:
+            signal = signal / max_val * 0.7
+
+        return signal
+
+    def _apply_formants(
+        self, signal: np.ndarray, formants: list, sr: int
+    ) -> np.ndarray:
+        """Apply formant filtering to shape the vowel sound."""
+        from scipy.signal import butter, filtfilt
+
+        result = np.zeros_like(signal)
+        for center_freq, bandwidth in formants:
+            # Bandpass filter around each formant
+            low = max(20, center_freq - bandwidth) / (sr / 2)
+            high = min(sr / 2 - 1, center_freq + bandwidth) / (sr / 2)
+            low = min(low, 0.99)
+            high = min(high, 0.99)
+            if low < high:
+                b, a = butter(2, [low, high], btype="band")
+                result += filtfilt(b, a, signal)
+            else:
+                result += signal * 0.1
+        return result / max(len(formants), 1)
+
+    def _adsr_envelope(
+        self,
+        n_samples: int,
+        sr: int,
+        attack: float = 0.05,
+        decay: float = 0.05,
+        sustain_level: float = 0.7,
+        release: float = 0.05,
+    ) -> np.ndarray:
+        """Generate ADSR envelope."""
+        env = np.zeros(n_samples)
+
+        a_samples = min(int(attack * sr), n_samples // 4)
+        d_samples = min(int(decay * sr), n_samples // 4)
+        r_samples = min(int(release * sr), n_samples // 4)
+        s_samples = max(0, n_samples - a_samples - d_samples - r_samples)
+
+        idx = 0
+        # Attack
+        env[idx : idx + a_samples] = np.linspace(0, 1, a_samples)
+        idx += a_samples
+        # Decay
+        env[idx : idx + d_samples] = np.linspace(1, sustain_level, d_samples)
+        idx += d_samples
+        # Sustain
+        env[idx : idx + s_samples] = sustain_level
+        idx += s_samples
+        # Release
+        env[idx : idx + r_samples] = np.linspace(sustain_level, 0, r_samples)
+
+        return env
+
+    def _smooth_transitions(self, audio: np.ndarray, sr: int) -> np.ndarray:
+        """Smooth clicks at word boundaries with crossfade."""
+        # Apply a gentle low-pass filter to reduce harshness
+        from scipy.signal import butter, filtfilt
+
+        cutoff = 5000 / (sr / 2)
+        cutoff = min(cutoff, 0.99)
+        b, a = butter(3, cutoff, btype="low")
+        smoothed = filtfilt(b, a, audio)
+
+        # Blend original and smoothed (keep some brightness)
+        return 0.7 * smoothed + 0.3 * audio
 
     def _text_to_phoneme(self, text: str, language: str) -> list[str]:
         """Convert text to phoneme sequence."""

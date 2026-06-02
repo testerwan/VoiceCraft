@@ -3,11 +3,14 @@ Voice Converter - Convert singing voice timbre using RVC.
 
 Input: synthesized vocal + RVC model (trained on original singer)
 Output: vocal with original singer's timbre
+
+Supports two backends:
+1. Standalone RVC inference (built-in, no Applio dependency)
+2. Applio RVC pipeline (if Applio is installed)
 """
 
 import numpy as np
 import torch
-import torch.nn.functional as F
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional
@@ -44,41 +47,49 @@ class VoiceConverter:
         self.rms_mix_rate = rms_mix_rate
         self.protect = protect
         self.device = device if torch.cuda.is_available() else "cpu"
-        self._net_g = None
-        self._vc = None
+        self._backend = None
+        self._rvc = None
 
     def _load_model(self):
-        """Load RVC model and index."""
-        if self._net_g is not None:
+        """Load RVC model - tries standalone first, then Applio."""
+        if self._backend is not None:
             return
 
+        if not self.model_path:
+            self._backend = "none"
+            return
+
+        # Try standalone RVC inference
+        try:
+            from .rvc_inference import RVCInference
+
+            self._rvc = RVCInference(
+                model_path=self.model_path,
+                index_path=self.index_path,
+                device=self.device,
+            )
+            if self._rvc.load_model():
+                self._backend = "standalone"
+                print("Using standalone RVC inference")
+                return
+        except Exception as e:
+            print(f"Standalone RVC failed: {e}")
+
+        # Try Applio backend
         try:
             import sys
-            # Try to import from Applio's rvc module
             applio_path = Path(__file__).parent.parent / "applio"
             if applio_path.exists():
                 sys.path.insert(0, str(applio_path))
+                from rvc.infer.pipeline import Pipeline
+                self._backend = "applio"
+                print("Using Applio RVC pipeline")
+                return
+        except ImportError:
+            pass
 
-            from rvc.infer.pipeline import Pipeline as VCConfig
-            from rvc.infer.lib.infer_pack.models import SynthesizerTrnMs256NSFsid
-            from fairseq import checkpoint_utils
-
-            # Load model
-            cpt = torch.load(self.model_path, map_location="cpu")
-            self._net_g = SynthesizerTrnMs256NSFsid(*cpt["config"], is_half=False)
-            self._net_g.load_state_dict(cpt["weight"], strict=False)
-            self._net_g.eval().to(self.device)
-
-            # Load index if available
-            if self.index_path and Path(self.index_path).exists():
-                import faiss
-                self._index = faiss.read_index(self.index_path)
-
-            self._vc = VCConfig(self.device)
-
-        except ImportError as e:
-            print(f"RVC not available: {e}. Voice conversion will be skipped.")
-            self._net_g = None
+        self._backend = "none"
+        print("No RVC backend available. Voice conversion will be skipped.")
 
     def convert(
         self,
@@ -97,15 +108,14 @@ class VoiceConverter:
         """
         self._load_model()
 
-        if self._net_g is None:
-            # RVC not available, return original audio
+        if self._backend == "none":
             return ConversionResult(
                 audio=audio,
                 sample_rate=sample_rate,
                 duration=len(audio) / sample_rate,
             )
 
-        # Ensure audio is float32
+        # Ensure float32
         audio = audio.astype(np.float32)
 
         # Normalize
@@ -113,27 +123,13 @@ class VoiceConverter:
         if max_val > 0:
             audio = audio / max_val * 0.95
 
-        # Resample to 16kHz for RVC processing
-        if sample_rate != 16000:
-            import librosa
-            audio_16k = librosa.resample(audio, orig_sr=sample_rate, target_sr=16000)
+        # Run conversion based on backend
+        if self._backend == "standalone":
+            converted = self._convert_standalone(audio, sample_rate)
+        elif self._backend == "applio":
+            converted = self._convert_applio(audio, sample_rate)
         else:
-            audio_16k = audio
-
-        # Extract F0
-        f0 = self._extract_f0(audio_16k, 16000)
-
-        # Apply pitch shift
-        if self.f0_up_key != 0:
-            f0 = f0 * (2 ** (self.f0_up_key / 12))
-
-        # Run voice conversion
-        converted = self._run_conversion(audio_16k, f0)
-
-        # Resample back to original sample rate
-        if sample_rate != 16000:
-            import librosa
-            converted = librosa.resample(converted, orig_sr=16000, target_sr=sample_rate)
+            converted = audio
 
         # Normalize output
         max_val = np.abs(converted).max()
@@ -146,6 +142,73 @@ class VoiceConverter:
             duration=len(converted) / sample_rate,
         )
 
+    def _convert_standalone(self, audio: np.ndarray, sample_rate: int) -> np.ndarray:
+        """Convert using standalone RVC inference."""
+        return self._rvc.convert(
+            audio=audio,
+            sample_rate=sample_rate,
+            f0_up_key=self.f0_up_key,
+            f0_method=self.f0_method,
+            index_rate=self.index_rate,
+            filter_radius=self.filter_radius,
+            rms_mix_rate=self.rms_mix_rate,
+            protect=self.protect,
+        )
+
+    def _convert_applio(self, audio: np.ndarray, sample_rate: int) -> np.ndarray:
+        """Convert using Applio RVC pipeline."""
+        try:
+            import sys
+            applio_path = Path(__file__).parent.parent / "applio"
+            sys.path.insert(0, str(applio_path))
+
+            # Resample to 16kHz for RVC
+            if sample_rate != 16000:
+                import librosa
+                audio_16k = librosa.resample(audio, orig_sr=sample_rate, target_sr=16000)
+            else:
+                audio_16k = audio
+
+            # Extract F0
+            f0 = self._extract_f0(audio_16k, 16000)
+            if self.f0_up_key != 0:
+                f0 = f0 * (2 ** (self.f0_up_key / 12))
+
+            # Load model
+            cpt = torch.load(self.model_path, map_location="cpu")
+            from rvc.infer.lib.infer_pack.models import SynthesizerTrnMs256NSFsid
+            net_g = SynthesizerTrnMs256NSFsid(*cpt["config"], is_half=False)
+            net_g.load_state_dict(cpt["weight"], strict=False)
+            net_g.eval().to(self.device)
+
+            # Run conversion
+            from rvc.infer.pipeline import Pipeline
+            pipeline = Pipeline(self.device)
+            converted = pipeline.pipeline(
+                model=net_g,
+                net_g=net_g,
+                vc_transform=0,
+                input_audio=audio_16k,
+                f0=f0,
+                f0_up_key=self.f0_up_key,
+                f0_method=self.f0_method,
+                index_rate=self.index_rate,
+                filter_radius=self.filter_radius,
+                rms_mix_rate=self.rms_mix_rate,
+                protect=self.protect,
+            )
+
+            # Resample back
+            if sample_rate != 16000:
+                import librosa
+                converted = librosa.resample(converted, orig_sr=16000, target_sr=sample_rate)
+
+            return converted
+
+        except Exception as e:
+            print(f"Applio conversion failed: {e}")
+            return audio
+
     def _extract_f0(self, audio: np.ndarray, sr: int) -> np.ndarray:
         """Extract F0 using the configured method."""
         if self.f0_method == "rmvpe":
@@ -156,33 +219,6 @@ class VoiceConverter:
             except ImportError:
                 pass
 
-        # Fallback to librosa pyin
         import librosa
         f0, _, _ = librosa.pyin(audio, fmin=50, fmax=1100, sr=sr)
         return np.nan_to_num(f0, nan=0.0)
-
-    def _run_conversion(self, audio: np.ndarray, f0: np.ndarray) -> np.ndarray:
-        """Run the RVC voice conversion."""
-        # This is a simplified version of RVC inference
-        # Full implementation requires Applio's pipeline module
-        try:
-            from rvc.infer.pipeline import Pipeline
-
-            pipeline = Pipeline(self.device)
-            converted = pipeline.pipeline(
-                model=self._net_g,
-                net_g=self._net_g,
-                vc_transform=0,
-                input_audio=audio,
-                f0=f0,
-                f0_up_key=self.f0_up_key,
-                f0_method=self.f0_method,
-                index_rate=self.index_rate,
-                filter_radius=self.filter_radius,
-                rms_mix_rate=self.rms_mix_rate,
-                protect=self.protect,
-            )
-            return converted
-        except Exception as e:
-            print(f"Voice conversion failed: {e}")
-            return audio
