@@ -1,0 +1,32 @@
+# AI Music - Lyrics Replacer
+# Based on Applio + DiffSinger
+
+# Audio processing
+torch>=2.0.0
+torchaudio>=2.0.0
+librosa>=0.10.0
+soundfile>=0.12.0
+numpy>=1.24.0
+scipy>=1.10.0
+
+# Vocal separation
+demucs>=4.0.0
+
+# Pitch extraction
+rmvpe>=0.1.0
+praat-parselmouth>=0.4.3
+
+# Lyrics transcription & alignment
+whisperx>=3.1.0
+
+# Voice conversion (RVC)
+faiss-cpu>=1.7.4
+
+# Web UI
+gradio>=4.0.0
+
+# Config
+pyyaml>=6.0
+
+# Utilities
+tqdm>=4.65.0

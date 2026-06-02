@@ -1,0 +1,46 @@
+# AI Music - Lyrics Replacer Default Config
+
+# Vocal separation
+separation:
+  model: "htdemucs"  # Demucs model: htdemucs, htdemucs_ft, mdx_extra
+  device: "cuda"     # cuda or cpu
+  shifts: 1          # Number of random shifts for better quality
+  overlap: 0.25      # Overlap between segments
+
+# Melody extraction
+melody:
+  method: "rmvpe"    # rmvpe, crepe, harvest
+  fmin: 50           # Minimum frequency (Hz)
+  fmax: 1100         # Maximum frequency (Hz)
+  frame_period: 0.01 # Frame period in seconds (10ms)
+
+# Lyrics alignment
+alignment:
+  whisper_model: "large-v2"  # Whisper model size
+  language: "zh"              # Language code
+  device: "cuda"
+
+# Singing synthesis (DiffSinger)
+singer:
+  model_path: "checkpoints/diffsinger/model.pth"
+  vocoder: "nsf_hifigan"     # Vocoder type
+  device: "cuda"
+  speed: 1.0                 # Speed multiplier
+
+# Voice conversion (RVC)
+voice_conversion:
+  model_path: ""             # Path to RVC model (.pth)
+  index_path: ""             # Path to FAISS index (.index)
+  f0_up_key: 0               # Pitch shift in semitones
+  f0_method: "rmvpe"         # Pitch extraction method
+  index_rate: 0.5            # Index retrieval rate (0-1)
+  filter_radius: 3           # Median filter radius
+  rms_mix_rate: 0.25         # RMS envelope mix rate
+  protect: 0.33              # Protect voiceless consonants (0-0.5)
+
+# Mixing
+mixing:
+  vocal_volume: 1.0          # Vocal volume multiplier
+  instrumental_volume: 1.0   # Instrumental volume multiplier
+  output_format: "wav"       # wav, mp3, flac
+  sample_rate: 44100         # Output sample rate
