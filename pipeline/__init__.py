@@ -1,5 +1,5 @@
 """
-AI Music - Lyrics Replacer Pipeline
+SpringMusic - Lyrics Replacer Pipeline
 
 Modules:
 - vocal_separator: Separate vocals from instrumental

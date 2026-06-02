@@ -1,4 +1,4 @@
-# AI Music - Lyrics Replacer
+# SpringMusic - Lyrics Replacer
 # Based on Applio + DiffSinger
 
 # Audio processing
