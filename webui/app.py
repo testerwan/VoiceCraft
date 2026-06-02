@@ -1,5 +1,5 @@
 """
-SpringMusic - Lyrics Replacer Web Application
+VoiceCraft - Lyrics Replacer Web Application
 
 Main Gradio application with multiple tabs:
 - Lyrics Replace: Replace lyrics in existing songs
@@ -21,7 +21,7 @@ def create_app() -> gr.Blocks:
     """Create the main Gradio application."""
 
     with gr.Blocks(
-        title="SpringMusic - 歌词替换工具",
+        title="VoiceCraft - 歌词替换工具",
         theme=gr.themes.Soft(),
         css="""
         .main-header {
@@ -32,7 +32,7 @@ def create_app() -> gr.Blocks:
     ) as app:
         gr.Markdown(
             """
-            # 🎵 SpringMusic - 歌词替换工具
+            # 🎵 VoiceCraft - 歌词替换工具
             上传原始歌曲，输入新歌词，保持原有旋律和音色替换歌词。
             """,
             elem_classes="main-header",
@@ -122,7 +122,7 @@ def create_app() -> gr.Blocks:
                     """
                     ## 关于本工具
 
-                    SpringMusic 歌词替换工具，基于以下开源项目构建：
+                    VoiceCraft 歌词替换工具，基于以下开源项目构建：
 
                     - **Demucs**: 人声分离（Meta）
                     - **DiffSinger**: 歌声合成（OpenVPI）

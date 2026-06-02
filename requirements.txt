@@ -1,4 +1,4 @@
-# SpringMusic - Lyrics Replacer
+# VoiceCraft - Lyrics Replacer
 # Based on Applio + DiffSinger
 
 # Audio processing

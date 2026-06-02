@@ -1,5 +1,5 @@
 """
-SpringMusic - Lyrics Replacer Pipeline
+VoiceCraft - Lyrics Replacer Pipeline
 
 Modules:
 - vocal_separator: Separate vocals from instrumental

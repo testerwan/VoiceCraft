@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SpringMusic - Lyrics Replacer
+VoiceCraft - Lyrics Replacer
 
 Main entry point for the application.
 Supports both CLI and Web UI modes.
@@ -73,7 +73,7 @@ def webui_mode(args):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="SpringMusic - 歌词替换工具",
+        description="VoiceCraft - 歌词替换工具",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     subparsers = parser.add_subparsers(dest="mode", help="运行模式")
