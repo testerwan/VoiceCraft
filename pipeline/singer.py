@@ -49,17 +49,49 @@ def midi_to_name(midi_note: int) -> str:
 
 
 def _chinese_to_phonemes(text: str) -> list[str]:
-    """Convert Chinese text to phoneme sequence using pypinyin."""
+    """Convert Chinese text to phoneme sequence using pypinyin.
+
+    Looks up each pinyin syllable in the DiffSinger dictionary to get
+    the correct phoneme sequence (e.g., 'ni' -> ['n', 'i']).
+    """
     try:
         from pypinyin import pinyin, Style
+
+        # Load DiffSinger dictionary for phoneme lookup
+        dict_path = _find_diffsinger_dictionary()
+        pinyin_to_phonemes = {}
+        if dict_path:
+            with open(dict_path, 'r', encoding='utf8') as f:
+                for line in f:
+                    parts = line.strip().split('\t')
+                    if len(parts) >= 2:
+                        pinyin_to_phonemes[parts[0]] = parts[1].split()
+
         py = pinyin(text, style=Style.NORMAL, errors="ignore")
         phonemes = []
         for p in py:
             if p and p[0]:
-                phonemes.append(p[0])
+                pinyin_syllable = p[0]
+                if pinyin_syllable in pinyin_to_phonemes:
+                    phonemes.extend(pinyin_to_phonemes[pinyin_syllable])
+                else:
+                    # Fallback: use the pinyin as-is
+                    phonemes.append(pinyin_syllable)
         return phonemes if phonemes else list(text)
     except ImportError:
         return [c for c in text if c.strip()]
+
+
+def _find_diffsinger_dictionary() -> Optional[str]:
+    """Find the DiffSinger dictionary file."""
+    candidates = [
+        "DiffSinger/checkpoints/diffsinger/dictionary.txt",
+        "DiffSinger/dictionaries/opencpop-extension.txt",
+    ]
+    for path in candidates:
+        if Path(path).exists():
+            return path
+    return None
 
 
 def _english_to_phonemes(text: str) -> list[str]:

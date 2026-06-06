@@ -88,16 +88,16 @@ use_spk_id: false
 num_spk: 1
 use_lang_id: false
 num_lang: 1
-use_key_shift_embed: true
+use_key_shift_embed: false
 use_speed_embed: false
 use_energy_embed: false
 use_breathiness_embed: false
 use_voicing_embed: false
 use_tension_embed: false
 
-# Phoneme dictionary
-dictionary: dictionaries/opencpop-extension.txt
-phoneme_dictionary: dictionaries/opencpop-extension.txt
+# Phoneme dictionary - use the 70-token dictionary in checkpoint directory
+dictionary: checkpoints/diffsinger/dictionary.txt
+phoneme_dictionary: checkpoints/diffsinger/dictionary.txt
 extra_phonemes: []
 merged_phoneme_groups: []
 
@@ -106,15 +106,18 @@ vocoder: NsfHifiGAN
 vocoder_ckpt: checkpoints/vocoder/nsf_hifigan/model
 
 # Diffusion
-diffusion_type: reflow
-time_scale_factor: 1000
+diffusion_type: ddpm
+diff_decoder_type: wavenet
 timesteps: 1000
+K_step: 100
+K_step_infer: 100
 max_beta: 0.02
-sampling_algorithm: euler
-sampling_steps: 20
-diff_accelerator: ddim
 diff_speedup: 10
+diff_accelerator: pndm
 schedule_type: linear
+residual_layers: 20
+residual_channels: 512
+dilation_cycle_length: 10
 
 # Backbone (LynxNet)
 backbone_type: lynxnet
@@ -125,8 +128,8 @@ backbone_args:
   dropout_rate: 0.0
   strong_cond: true
 
-# Shallow diffusion
-use_shallow_diffusion: true
+# Shallow diffusion (disabled - checkpoint doesn't have aux_decoder)
+use_shallow_diffusion: false
 T_start: 0.4
 T_start_infer: 0.4
 K_step: 400
