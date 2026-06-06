@@ -144,11 +144,29 @@ class RVCInference:
             config = cpt["config"]
 
             # RVC v2 architecture parameters
-            # config format: [hidden_dim, inter_channels, n_layers, ...]
+            # config format: [spec_channels, segment_size, inter_channels, hidden_channels,
+            #                  filter_channels, n_heads, n_layers, kernel_size, p_dropout,
+            #                  resblock, resblock_kernel_sizes, resblock_dilation_sizes,
+            #                  spk_embed_dim, gin_channels, sr]
             if isinstance(config, (list, tuple)):
-                # Try to build SynthesizerTrnMs256NSFsid
                 from .rvc_arch import SynthesizerTrnMs256NSFsid
-                net_g = SynthesizerTrnMs256NSFsid(*config)
+
+                # Convert list to kwargs for the constructor
+                param_names = [
+                    "spec_channels", "segment_size", "inter_channels", "hidden_channels",
+                    "filter_channels", "n_heads", "n_layers", "kernel_size", "p_dropout",
+                    "resblock", "resblock_kernel_sizes", "resblock_dilation_sizes",
+                    "spk_embed_dim", "gin_channels", "sr",
+                ]
+                kwargs = {}
+                for i, val in enumerate(config):
+                    if i < len(param_names):
+                        kwargs[param_names[i]] = val
+
+                net_g = SynthesizerTrnMs256NSFsid(**kwargs)
+            elif isinstance(config, dict):
+                from .rvc_arch import SynthesizerTrnMs256NSFsid
+                net_g = SynthesizerTrnMs256NSFsid(**config)
             else:
                 print(f"Unsupported RVC config format: {type(config)}")
                 return None
@@ -313,10 +331,19 @@ class RVCInference:
                 # Prepare inputs
                 if feats is not None:
                     feats_tensor = torch.from_numpy(feats).float().to(self.device)
+                    # Ensure shape is (batch, 256, time) for the model
+                    if feats_tensor.dim() == 3 and feats_tensor.shape[-1] != 256:
+                        pass  # Already (batch, 256, time)
+                    elif feats_tensor.dim() == 3 and feats_tensor.shape[-1] == 256:
+                        feats_tensor = feats_tensor.transpose(1, 2)  # (batch, time, 256) -> (batch, 256, time)
+                    elif feats_tensor.dim() == 2:
+                        feats_tensor = feats_tensor.unsqueeze(0)  # Add batch dim
+                        if feats_tensor.shape[-1] == 256:
+                            feats_tensor = feats_tensor.transpose(1, 2)
                 else:
                     # Generate dummy features
                     n_frames = len(f0)
-                    feats_tensor = torch.zeros(1, n_frames, 256).to(self.device)
+                    feats_tensor = torch.zeros(1, 256, n_frames).to(self.device)
 
                 f0_tensor = torch.from_numpy(f0).float().to(self.device).unsqueeze(0)
 

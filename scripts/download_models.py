@@ -34,19 +34,26 @@ MODELS = {
         "description": "RMVPE pitch extraction model (用于音高提取)",
         "size": "~150MB",
     },
-    # DiffSinger base model (Chinese)
-    "diffsinger-zh": {
-        "url": "https://github.com/openvpi/DiffSinger/releases/download/v2.3.0/diffsinger-24k-opencpop.zip",
-        "dest": "checkpoints/diffsinger/",
-        "description": "DiffSinger Chinese singing synthesis model (中文歌声合成)",
-        "size": "~500MB",
+    # DiffSinger variance model (Chinese)
+    "diffsinger-variance": {
+        "url": "https://github.com/haru0l/diffsinger_models/releases/download/variance/model_ckpt_steps_51000.ckpt",
+        "dest": "checkpoints/diffsinger/model_ckpt_steps_51000.ckpt",
+        "description": "DiffSinger variance model (音高/时长预测)",
+        "size": "~400MB",
+    },
+    # DiffSinger acoustic model (Chinese)
+    "diffsinger-acoustic": {
+        "url": "https://github.com/haru0l/diffsinger_models/releases/download/acoustic/model_ckpt_steps_49000.ckpt",
+        "dest": "checkpoints/diffsinger/model_ckpt_steps_49000.ckpt",
+        "description": "DiffSinger acoustic model (声学特征生成)",
+        "size": "~760MB",
     },
     # NSF-HiFiGAN vocoder for DiffSinger
     "nsf-hifigan": {
-        "url": "https://github.com/openvpi/DiffSinger/releases/download/v2.3.0/nsf_hifigan_24k.zip",
+        "url": "https://github.com/openvpi/vocoders/releases/download/nsf-hifigan-v1/nsf_hifigan_20221211.zip",
         "dest": "checkpoints/vocoder/",
         "description": "NSF-HiFiGAN vocoder (DiffSinger 声码器)",
-        "size": "~100MB",
+        "size": "~50MB",
     },
     # HuBERT model for RVC content features
     "hubert-base": {
@@ -202,7 +209,7 @@ def main():
         if args.rmvpe:
             models_to_download.append("rmvpe")
         if args.diffsinger:
-            models_to_download.extend(["diffsinger-zh", "nsf-hifigan"])
+            models_to_download.extend(["diffsinger-variance", "diffsinger-acoustic", "nsf-hifigan"])
         if args.rvc:
             models_to_download.append("hubert-base")
 

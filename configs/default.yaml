@@ -22,7 +22,7 @@ alignment:
 
 # Singing synthesis (DiffSinger)
 singer:
-  model_path: "checkpoints/diffsinger/model.pth"
+  model_path: "checkpoints/diffsinger"
   vocoder: "nsf_hifigan"     # Vocoder type
   device: "cuda"
   speed: 1.0                 # Speed multiplier

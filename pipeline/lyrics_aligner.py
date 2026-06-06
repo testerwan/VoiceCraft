@@ -6,6 +6,7 @@ Maps new lyrics to original melody timing.
 """
 
 import numpy as np
+import torch
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -80,7 +81,12 @@ class LyricsAligner:
 
     def _transcribe(self, audio_path: str) -> list[WordTiming]:
         """Transcribe audio using WhisperX with word-level alignment."""
-        import whisperx
+        try:
+            import whisperx
+        except ImportError:
+            print("WhisperX not installed. Using fallback timing estimation.")
+            print("  Install with: pip install whisperx")
+            return self._transcribe_fallback(audio_path)
 
         # Load model
         model = whisperx.load_model(
@@ -119,6 +125,51 @@ class LyricsAligner:
                         end=word_info["end"],
                         pitch=0.0,  # Will be assigned later
                     ))
+
+        return words
+
+    def _transcribe_fallback(self, audio_path: str) -> list[WordTiming]:
+        """
+        Fallback transcription when WhisperX is not available.
+        Uses simple audio duration estimation for timing.
+        """
+        import librosa
+
+        # Get audio duration
+        y, sr = librosa.load(audio_path, sr=None)
+        duration = len(y) / sr
+
+        # Try basic whisper for transcription
+        try:
+            import whisper
+            model = whisper.load_model("base")
+            result = model.transcribe(audio_path, language=self.language)
+            text = result.get("text", "")
+        except ImportError:
+            print("  Neither WhisperX nor Whisper available. Using text-only mode.")
+            return []
+
+        # Split text into words/characters
+        if self.language == "zh":
+            chars = [c for c in text if c.strip() and c not in "，。！？、；：""''（）\n"]
+        else:
+            chars = text.strip().split()
+
+        if not chars:
+            return []
+
+        # Distribute evenly across audio duration
+        char_duration = duration / len(chars)
+        words = []
+        for i, char in enumerate(chars):
+            start = i * char_duration
+            end = (i + 1) * char_duration
+            words.append(WordTiming(
+                word=char,
+                start=start,
+                end=end,
+                pitch=0.0,
+            ))
 
         return words
 

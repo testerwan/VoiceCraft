@@ -35,6 +35,9 @@ checkpoints/
 *.bin
 *.ckpt
 
+# DiffSinger (external dependency)
+DiffSinger/
+
 # Output files
 output/
 *.wav

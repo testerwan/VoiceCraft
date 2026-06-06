@@ -34,7 +34,7 @@ class ReplacerConfig:
     language: str = "zh"
 
     # Singer
-    diffsinger_model: str = "checkpoints/diffsinger/model.pth"
+    diffsinger_model: str = "checkpoints/diffsinger"
     vocoder: str = "nsf_hifigan"
     speed: float = 1.0
 
@@ -113,7 +113,7 @@ class LyricsReplacer:
             melody_method=data.get("melody", {}).get("method", "rmvpe"),
             whisper_model=data.get("alignment", {}).get("whisper_model", "large-v2"),
             language=data.get("alignment", {}).get("language", "zh"),
-            diffsinger_model=data.get("singer", {}).get("model_path", "checkpoints/diffsinger/model.pth"),
+            diffsinger_model=data.get("singer", {}).get("model_path", "checkpoints/diffsinger"),
             vocoder=data.get("singer", {}).get("vocoder", "nsf_hifigan"),
             speed=data.get("singer", {}).get("speed", 1.0),
             rvc_model=data.get("voice_conversion", {}).get("model_path", ""),
