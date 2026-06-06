@@ -2,6 +2,9 @@
 Lyrics Replacer - End-to-end pipeline for replacing lyrics.
 
 Orchestrates: separation → melody extraction → alignment → synthesis → conversion → mixing
+
+Uses lazy loading: modules are only initialized when first needed.
+This saves memory and startup time, especially when not all features are used.
 """
 
 import os
@@ -11,12 +14,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional, Callable
 
-from .vocal_separator import VocalSeparator
-from .melody_extractor import MelodyExtractor
-from .lyrics_aligner import LyricsAligner
-from .singer import Singer
-from .voice_converter import VoiceConverter
-from .mixer import Mixer
+from .device import resolve_device
 
 
 @dataclass
@@ -24,7 +22,7 @@ class ReplacerConfig:
     """Configuration for lyrics replacement."""
     # Separation
     separation_model: str = "htdemucs"
-    device: str = "cuda"
+    device: str = "auto"
 
     # Melody
     melody_method: str = "rmvpe"
@@ -61,45 +59,94 @@ class ReplacerResult:
 
 
 class LyricsReplacer:
-    """End-to-end lyrics replacement pipeline."""
+    """
+    End-to-end lyrics replacement pipeline.
+
+    Uses lazy loading: modules are only created when first accessed.
+    This avoids loading heavy ML models (Demucs, WhisperX, DiffSinger)
+    until they're actually needed.
+    """
 
     def __init__(self, config: Optional[ReplacerConfig] = None):
         if config is None:
             config = ReplacerConfig()
         self.config = config
+        self._device = resolve_device(config.device)
 
-        # Initialize components
-        self.separator = VocalSeparator(
-            model_name=config.separation_model,
-            device=config.device,
-        )
-        self.melody_extractor = MelodyExtractor(
-            method=config.melody_method,
-            device=config.device,
-        )
-        self.lyrics_aligner = LyricsAligner(
-            whisper_model=config.whisper_model,
-            language=config.language,
-            device=config.device,
-        )
-        self.singer = Singer(
-            model_path=config.diffsinger_model,
-            vocoder=config.vocoder,
-            device=config.device,
-            speed=config.speed,
-        )
-        self.voice_converter = VoiceConverter(
-            model_path=config.rvc_model,
-            index_path=config.rvc_index,
-            f0_up_key=config.f0_up_key,
-            index_rate=config.index_rate,
-            device=config.device,
-        )
-        self.mixer = Mixer(
-            vocal_volume=config.vocal_volume,
-            instrumental_volume=config.instrumental_volume,
-            output_format=config.output_format,
-        )
+        # Lazy-loaded modules (initialized on first use)
+        self._separator = None
+        self._melody_extractor = None
+        self._lyrics_aligner = None
+        self._singer = None
+        self._voice_converter = None
+        self._mixer = None
+
+    @property
+    def separator(self):
+        if self._separator is None:
+            from .vocal_separator import VocalSeparator
+            self._separator = VocalSeparator(
+                model_name=self.config.separation_model,
+                device=self._device,
+            )
+        return self._separator
+
+    @property
+    def melody_extractor(self):
+        if self._melody_extractor is None:
+            from .melody_extractor import MelodyExtractor
+            self._melody_extractor = MelodyExtractor(
+                method=self.config.melody_method,
+                device=self._device,
+            )
+        return self._melody_extractor
+
+    @property
+    def lyrics_aligner(self):
+        if self._lyrics_aligner is None:
+            from .lyrics_aligner import LyricsAligner
+            self._lyrics_aligner = LyricsAligner(
+                whisper_model=self.config.whisper_model,
+                language=self.config.language,
+                device=self._device,
+            )
+        return self._lyrics_aligner
+
+    @property
+    def singer(self):
+        if self._singer is None:
+            from .singer import Singer
+            self._singer = Singer(
+                model_path=self.config.diffsinger_model,
+                vocoder=self.config.vocoder,
+                device=self._device,
+                speed=self.config.speed,
+            )
+        return self._singer
+
+    @property
+    def voice_converter(self):
+        if self._voice_converter is None:
+            from .voice_converter import VoiceConverter
+            self._voice_converter = VoiceConverter(
+                model_path=self.config.rvc_model,
+                index_path=self.config.rvc_index,
+                f0_up_key=self.config.f0_up_key,
+                index_rate=self.config.index_rate,
+                device=self._device,
+            )
+        return self._voice_converter
+
+    @property
+    def mixer(self):
+        if self._mixer is None:
+            from .mixer import Mixer
+            self._mixer = Mixer(
+                vocal_volume=self.config.vocal_volume,
+                instrumental_volume=self.config.instrumental_volume,
+                output_format=self.config.output_format,
+            )
+        return self._mixer
 
     @classmethod
     def from_config_file(cls, config_path: str) -> "LyricsReplacer":
@@ -109,7 +156,7 @@ class LyricsReplacer:
 
         config = ReplacerConfig(
             separation_model=data.get("separation", {}).get("model", "htdemucs"),
-            device=data.get("separation", {}).get("device", "cuda"),
+            device=data.get("separation", {}).get("device", "auto"),
             melody_method=data.get("melody", {}).get("method", "rmvpe"),
             whisper_model=data.get("alignment", {}).get("whisper_model", "large-v2"),
             language=data.get("alignment", {}).get("language", "zh"),
@@ -157,19 +204,19 @@ class LyricsReplacer:
                 progress_callback(step, progress)
 
         # Step 1: Vocal separation
-        report("Separating vocals...", 0.1)
+        report("分离人声中...", 0.1)
         sep_result = self.separator.separate(input_path, str(output_dir))
         steps.append("separation")
-        report("Vocal separation complete", 0.2)
+        report("人声分离完成", 0.2)
 
         # Step 2: Melody extraction
-        report("Extracting melody...", 0.3)
+        report("提取旋律中...", 0.3)
         melody = self.melody_extractor.extract(sep_result.vocal_path)
         steps.append("melody_extraction")
-        report("Melody extraction complete", 0.4)
+        report("旋律提取完成", 0.4)
 
         # Step 3: Lyrics alignment
-        report("Aligning lyrics...", 0.5)
+        report("对齐歌词中...", 0.5)
         aligned = self.lyrics_aligner.transcribe_and_align(
             sep_result.vocal_path,
             new_lyrics,
@@ -177,22 +224,22 @@ class LyricsReplacer:
             melody.times,
         )
         steps.append("lyrics_alignment")
-        report("Lyrics alignment complete", 0.6)
+        report("歌词对齐完成", 0.6)
 
         # Step 4: Singing synthesis
-        report("Synthesizing new vocals...", 0.7)
+        report("合成新歌声中...", 0.7)
         singing = self.singer.synthesize(aligned.new_words, self.config.language)
         steps.append("singing_synthesis")
-        report("Singing synthesis complete", 0.75)
+        report("歌声合成完成", 0.75)
 
         # Step 5: Voice conversion (optional, if RVC model provided)
         if self.config.rvc_model:
-            report("Converting voice...", 0.8)
+            report("音色转换中...", 0.8)
             converted = self.voice_converter.convert(singing.audio, singing.sample_rate)
             new_vocal = converted.audio
             new_vocal_sr = converted.sample_rate
             steps.append("voice_conversion")
-            report("Voice conversion complete", 0.85)
+            report("音色转换完成", 0.85)
         else:
             new_vocal = singing.audio
             new_vocal_sr = singing.sample_rate
@@ -203,7 +250,7 @@ class LyricsReplacer:
         sf.write(str(vocal_out), new_vocal, new_vocal_sr)
 
         # Step 6: Mixing
-        report("Mixing...", 0.9)
+        report("混音中...", 0.9)
         stem = Path(input_path).stem
         output_path = output_dir / f"{stem}_new_lyrics.{self.config.output_format}"
 
@@ -213,7 +260,7 @@ class LyricsReplacer:
             output_path=str(output_path),
         )
         steps.append("mixing")
-        report("Complete!", 1.0)
+        report("完成!", 1.0)
 
         return ReplacerResult(
             output_path=mix_result.output_path,

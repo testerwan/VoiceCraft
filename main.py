@@ -83,7 +83,7 @@ def main():
     cli_parser.add_argument("input", help="输入音频文件路径")
     cli_parser.add_argument("lyrics", help="新歌词文本")
     cli_parser.add_argument("-o", "--output-dir", default="output", help="输出目录")
-    cli_parser.add_argument("-d", "--device", default="cuda", choices=["cuda", "cpu"], help="设备")
+    cli_parser.add_argument("-d", "--device", default="auto", choices=["auto", "cuda", "mps", "cpu"], help="设备 (auto/cuda/mps/cpu)")
     cli_parser.add_argument("-l", "--language", default="zh", help="语言 (zh/en/ja)")
     cli_parser.add_argument("--rvc-model", help="RVC 音色模型路径")
 

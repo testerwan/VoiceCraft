@@ -12,6 +12,8 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional
 
+from .device import resolve_device
+
 
 @dataclass
 class SeparationResult:
@@ -31,7 +33,7 @@ class VocalSeparator:
         overlap: float = 0.25,
     ):
         self.model_name = model_name
-        self.device = device if torch.cuda.is_available() else "cpu"
+        self.device = resolve_device(device)
         self.shifts = shifts
         self.overlap = overlap
         self._model = None

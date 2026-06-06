@@ -16,6 +16,8 @@ import numpy as np
 from pathlib import Path
 from typing import Optional
 
+from .device import resolve_device
+
 
 class VoiceEncoder(nn.Module):
     """HuBERT-based content encoder for voice features."""
@@ -83,7 +85,7 @@ class RVCInference:
     ):
         self.model_path = model_path
         self.index_path = index_path
-        self.device = device if torch.cuda.is_available() else "cpu"
+        self.device = resolve_device(device)
 
         self._net_g = None
         self._hubert = None

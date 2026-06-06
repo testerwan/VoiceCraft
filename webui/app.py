@@ -50,8 +50,8 @@ def create_app() -> gr.Blocks:
                     with gr.Column():
                         default_device = gr.Dropdown(
                             label="默认设备",
-                            choices=["cuda", "cpu"],
-                            value="cuda",
+                            choices=["auto", "cuda", "mps", "cpu"],
+                            value="auto",
                         )
                         default_language = gr.Dropdown(
                             label="默认语言",

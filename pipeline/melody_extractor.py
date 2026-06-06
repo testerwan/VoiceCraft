@@ -11,6 +11,8 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional, Literal
 
+from .device import resolve_device
+
 
 @dataclass
 class MelodyData:
@@ -38,7 +40,7 @@ class MelodyExtractor:
         self.fmin = fmin
         self.fmax = fmax
         self.frame_period = frame_period
-        self.device = device if torch.cuda.is_available() else "cpu"
+        self.device = resolve_device(device)
 
     def extract(self, audio_path: str) -> MelodyData:
         """

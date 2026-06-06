@@ -15,6 +15,8 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Optional
 
+from .device import resolve_device
+
 
 @dataclass
 class ConversionResult:
@@ -46,7 +48,7 @@ class VoiceConverter:
         self.filter_radius = filter_radius
         self.rms_mix_rate = rms_mix_rate
         self.protect = protect
-        self.device = device if torch.cuda.is_available() else "cpu"
+        self.device = resolve_device(device)
         self._backend = None
         self._rvc = None
 

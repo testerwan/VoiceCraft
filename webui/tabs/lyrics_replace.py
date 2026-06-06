@@ -81,8 +81,8 @@ def create_lyrics_replace_tab() -> gr.Blocks:
                     )
                     device = gr.Dropdown(
                         label="设备",
-                        choices=["cuda", "cpu"],
-                        value="cuda",
+                        choices=["auto", "cuda", "mps", "cpu"],
+                        value="auto",
                     )
 
                 # Run button

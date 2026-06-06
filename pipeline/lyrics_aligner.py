@@ -10,6 +10,8 @@ import torch
 from dataclasses import dataclass, field
 from typing import Optional
 
+from .device import resolve_device
+
 
 @dataclass
 class WordTiming:
@@ -39,7 +41,7 @@ class LyricsAligner:
     ):
         self.whisper_model = whisper_model
         self.language = language
-        self.device = device if torch.cuda.is_available() else "cpu"
+        self.device = resolve_device(device)
 
     def transcribe_and_align(
         self,
@@ -60,8 +62,6 @@ class LyricsAligner:
         Returns:
             AlignedLyrics with timing for both original and new lyrics
         """
-        import whisperx
-
         # Step 1: Transcribe original lyrics
         original_words = self._transcribe(audio_path)
 

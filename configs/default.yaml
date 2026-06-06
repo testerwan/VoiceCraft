@@ -1,9 +1,11 @@
 # VoiceCraft - Lyrics Replacer Default Config
 
+# Device: "auto" (detect best), "cuda" (NVIDIA), "mps" (Apple Silicon), "cpu"
+device: "auto"
+
 # Vocal separation
 separation:
   model: "htdemucs"  # Demucs model: htdemucs, htdemucs_ft, mdx_extra
-  device: "cuda"     # cuda or cpu
   shifts: 1          # Number of random shifts for better quality
   overlap: 0.25      # Overlap between segments
 
@@ -18,13 +20,11 @@ melody:
 alignment:
   whisper_model: "large-v2"  # Whisper model size
   language: "zh"              # Language code
-  device: "cuda"
 
 # Singing synthesis (DiffSinger)
 singer:
   model_path: "checkpoints/diffsinger"
   vocoder: "nsf_hifigan"     # Vocoder type
-  device: "cuda"
   speed: 1.0                 # Speed multiplier
 
 # Voice conversion (RVC)
